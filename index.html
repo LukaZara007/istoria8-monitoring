@@ -488,7 +488,7 @@ function contextFor(lesson, item) {
 }
 /* Free AI for places where Claude is not built in (for example GitHub Pages): no account, no key. */
 const FREE_AI_URL = "https://text.pollinations.ai/openai";
-async function askFreeAI(messages) {
+async function freeAIOnce(messages) {
   const ctrl = new AbortController();
   const timer = setTimeout(function () { ctrl.abort(); }, 60000);
   try {
@@ -499,13 +499,32 @@ async function askFreeAI(messages) {
       signal: ctrl.signal,
       referrerPolicy: "no-referrer"
     });
-    if (!res.ok) { const e = new Error("http " + res.status); e.code = res.status === 429 ? "rate_limited" : "failed"; throw e; }
+    if (res.status === 402 || res.status === 429) {
+      const wait = parseInt(res.headers.get("Retry-After") || "", 10);
+      const e = new Error("limit"); e.code = "rate_limited"; e.wait = wait > 0 ? Math.min(wait, 60) : 45;
+      throw e;
+    }
+    if (!res.ok) { const e = new Error("http " + res.status); e.code = "failed"; throw e; }
     const data = await res.json();
     const text = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
     if (!text || typeof text !== "string") { const e = new Error("empty"); e.code = "failed"; throw e; }
     return text.trim();
   } finally {
     clearTimeout(timer);
+  }
+}
+/* The free service gives one reply every 45 seconds. When it says "wait", count down and try once more. */
+async function askFreeAI(messages, onWait) {
+  try {
+    return await freeAIOnce(messages);
+  } catch (err) {
+    if (!err || err.code !== "rate_limited") throw err;
+    for (let left = err.wait + 1; left > 0; left--) {
+      onWait(left);
+      await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+    }
+    onWait(0);
+    return await freeAIOnce(messages);
   }
 }
 const AI_QUICK = [
@@ -583,7 +602,11 @@ function buildAI(lesson, item, id) {
       }
       if (!answer && code !== "rate_limited") {
         try {
-          answer = await askFreeAI([{ role: "system", content: context }].concat(recent));
+          answer = await askFreeAI([{ role: "system", content: context }].concat(recent), function (left) {
+            out.textContent = left > 0
+              ? "უფასო AI 45 წამში ერთხელ პასუხობს. პასუხი მოვა " + left + " წამში…"
+              : "ვფიქრობ…";
+          });
           code = "";
         } catch (err) { code = (err && err.code) || "failed"; }
       }
