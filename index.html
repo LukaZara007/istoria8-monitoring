@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ისტორია 8 მონიტორინგის პასუხები</title>
-<meta name="claude:search" content="მე-8 კლასის ისტორიის მონიტორინგის 44 კითხვა მოკლე, მარტივი ენით დაწერილი პასუხებით, გაკვეთილების მიხედვით (#20–#28). თითო კითხვას აქვს ღილაკი, რომელიც აჩვენებს სახელმძღვანელოს გვერდს და ადგილს, საიდანაც პასუხია აღებული. აქვს ძიება, თემების ფილტრი, მუქი და ღია თემა და თვითშემოწმების რეჟიმი. სასწავლო ბარათები, კითხვა-პასუხი, study guide, flashcards.">
+<meta name="claude:search" content="მე-8 კლასის ისტორიის მონიტორინგის 44 კითხვა მოკლე, მარტივი ენით დაწერილი პასუხებით, გაკვეთილების მიხედვით (#20–#28). თითო კითხვას აქვს ღილაკი, რომელიც აჩვენებს სახელმძღვანელოს გვერდს და ადგილს, საიდანაც პასუხია აღებული. თითო პასუხზე შეიძლება AI-სთვის კითხვის დასმა. აქვს ძიება, თემების ფილტრი, მუქი და ღია თემა და თვითშემოწმების რეჟიმი. სასწავლო ბარათები, კითხვა-პასუხი, study guide, flashcards.">
 <script>
 (function () {
   var mode = "dark";
@@ -166,6 +166,34 @@ section.lesson { margin: 26px 0 0; }
 .src a { color: var(--accent); font-weight: 600; }
 .src .how { color: var(--muted); font-size: 0.84rem; }
 
+.ai {
+  margin: 12px 0 0 calc(1.9em + 10px);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 0.93rem;
+}
+.ai-title { margin: 0 0 8px; font-weight: 600; }
+.ai-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ai-form { display: flex; gap: 8px; }
+.ai-form input {
+  flex: 1 1 auto; min-width: 0;
+  font: inherit; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 10px;
+}
+.btn:disabled { opacity: 0.55; cursor: default; }
+.ai-log { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.ai-log:empty { display: none; }
+.msg {
+  margin: 0; padding: 8px 11px; border-radius: 8px;
+  white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch;
+}
+.msg.me { background: var(--accent-soft); align-self: flex-end; }
+.msg.ai-say { background: var(--bg); border: 1px solid var(--line); align-self: flex-start; }
+.msg a, .msg button { margin-top: 6px; margin-right: 8px; }
+.msg a { color: var(--accent); font-weight: 600; display: inline-block; }
+.ai-note { color: var(--muted); font-size: 0.8rem; margin: 8px 0 0; }
+
 .empty { color: var(--muted); padding: 30px 0; text-align: center; }
 footer { color: var(--muted); font-size: 0.84rem; padding: 30px 0 40px; max-width: 68ch; }
 footer a { color: var(--accent); }
@@ -173,7 +201,7 @@ footer a { color: var(--accent); }
 
 @media (max-width: 460px) {
   .a, .foot { padding-left: 0; }
-  .reveal, .src { margin-left: 0; }
+  .reveal, .src, .ai { margin-left: 0; }
   .card { padding: 12px 13px; }
 }
 </style>
@@ -414,6 +442,130 @@ function buildSource(item) {
   return box;
 }
 
+/* AI helper. Inside Claude the page asks Claude directly (the "sample" capability).
+   Anywhere else (for example GitHub Pages) there is no AI on the page, so the question opens in Claude. */
+let samplePromise = null;
+function getSample() {
+  if (!samplePromise) {
+    samplePromise = (window.claude && typeof window.claude.use === "function")
+      ? Promise.resolve(window.claude.use("sample")).catch(() => null)
+      : Promise.resolve(null);
+  }
+  return samplePromise;
+}
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(null), ms))]);
+}
+function contextFor(lesson, item) {
+  return "შენ ეხმარები მე-8 კლასის მოსწავლეს ისტორიის მონიტორინგისთვის მომზადებაში. " +
+    "უპასუხე ქართულად, მოკლედ (2-5 წინადადება) და ძალიან მარტივი სიტყვებით. " +
+    "დაეყრდენი ქვემოთ მოცემულ კითხვასა და პასუხს: ისინი სახელმძღვანელოდანაა („ისტორია 8, მოსწავლის წიგნი“, ლოგოს პრესი, 2021, გვ. " + item.p.join(", ") + "). " +
+    "თუ ამბობ რამეს, რაც ამ პასუხში არ წერია, აღნიშნე, რომ ეს სახელმძღვანელოს გარედანაა.\n\n" +
+    "გაკვეთილი: " + lesson.title + "\nკითხვა: " + item.q + "\nპასუხი: " + item.a;
+}
+const AI_QUICK = [
+  ["ამიხსენი უფრო მარტივად", "ამიხსენი ეს პასუხი კიდევ უფრო მარტივად."],
+  ["მომეცი მაგალითი", "მომეცი მაგალითი ან შედარება, რომ ეს პასუხი უკეთ გავიგო."],
+  ["შემამოწმე", "დამისვი ერთი საკონტროლო კითხვა ამ თემაზე. ჩემს პასუხს რომ მოგწერ, შემიმოწმე."]
+];
+
+function buildAI(lesson, item, id) {
+  const box = el("div", "ai");
+  box.hidden = true;
+  box.appendChild(el("p", "ai-title", "რა გაინტერესებს ამ პასუხზე?"));
+
+  const quick = el("div", "ai-quick");
+  const form = el("form", "ai-form");
+  const input = el("input");
+  input.type = "text";
+  input.id = "ai-in-" + id;
+  input.placeholder = "დაწერე შენი კითხვა";
+  input.setAttribute("aria-label", "კითხვა AI-სთვის");
+  input.autocomplete = "off";
+  const send = el("button", "btn", "გაგზავნა");
+  send.type = "submit";
+  form.appendChild(input);
+  form.appendChild(send);
+  const log = el("div", "ai-log");
+  log.setAttribute("aria-live", "polite");
+
+  const history = [];
+  let busy = false;
+
+  function openInClaude(out, text) {
+    const prompt = contextFor(lesson, item) + "\n\nმოსწავლის შეკითხვა: " + text;
+    out.textContent = "ამ გვერდზე AI პირდაპირ ვერ პასუხობს. შენი კითხვა Claude-ში გაიხსნება (საჭიროა Claude-ის ანგარიში).\n";
+    const a = el("a", null, "გახსენი Claude-ში");
+    a.href = "https://claude.ai/new?q=" + encodeURIComponent(prompt);
+    a.target = "_blank";
+    a.rel = "noopener";
+    out.appendChild(a);
+    const copy = el("button", "btn", "კითხვის კოპირება");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(prompt); copy.textContent = "დაკოპირდა"; }
+      catch (e) { copy.textContent = "კოპირება ვერ მოხერხდა"; }
+    });
+    out.appendChild(copy);
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true;
+    send.disabled = true;
+    input.value = "";
+    log.appendChild(el("p", "msg me", text));
+    const out = el("p", "msg ai-say", "ვფიქრობ…");
+    log.appendChild(out);
+    try {
+      const sample = await withTimeout(getSample(), 5000);
+      if (!sample) { openInClaude(out, text); return; }
+      const content = history.length === 0
+        ? contextFor(lesson, item) + "\n\nმოსწავლის შეკითხვა: " + text
+        : text;
+      history.push({ role: "user", content: content });
+      const messages = history.length > 11 ? history.slice(0, 2).concat(history.slice(-7)) : history.slice();
+      try {
+        const res = await sample(messages, {
+          cache: false,
+          onText: function (part) { if (part && part.text) out.textContent = part.text; }
+        });
+        if (res && res.text) {
+          out.textContent = res.text;
+          history.push({ role: "assistant", content: res.text });
+        } else {
+          history.pop();
+          out.textContent = "პასუხი ვერ მივიღე. ისევ სცადე.";
+        }
+      } catch (err) {
+        history.pop();
+        const code = err && err.code;
+        if (code === "not_granted") openInClaude(out, text);
+        else if (code === "rate_limited") out.textContent = "ახლა ძალიან ბევრი კითხვაა. ცოტა ხანში ისევ სცადე.";
+        else out.textContent = "პასუხი ვერ მივიღე. ისევ სცადე.";
+      }
+    } finally {
+      busy = false;
+      send.disabled = false;
+    }
+  }
+
+  AI_QUICK.forEach(pair => {
+    const b = el("button", "chip", pair[0]);
+    b.type = "button";
+    b.addEventListener("click", () => ask(pair[1]));
+    quick.appendChild(b);
+  });
+  form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
+
+  box.appendChild(quick);
+  box.appendChild(form);
+  box.appendChild(log);
+  box.appendChild(el("p", "ai-note", "AI შეიძლება შეცდეს. ზუსტი პასუხი წიგნშია, ღილაკით „წიგნის გვერდი“."));
+  return { box: box, input: input };
+}
+
 function build() {
   LESSONS.forEach(lesson => {
     const sec = el("section", "lesson");
@@ -457,6 +609,18 @@ function build() {
       });
       foot.appendChild(srcBtn);
 
+      const aiBtn = el("button", "btn", "ჰკითხე AI-ს");
+      aiBtn.type = "button";
+      aiBtn.setAttribute("aria-expanded", "false");
+      const ai = buildAI(lesson, item, id);
+      aiBtn.addEventListener("click", () => {
+        ai.box.hidden = !ai.box.hidden;
+        aiBtn.setAttribute("aria-expanded", String(!ai.box.hidden));
+        aiBtn.setAttribute("aria-pressed", String(!ai.box.hidden));
+        if (!ai.box.hidden) ai.input.focus();
+      });
+      foot.appendChild(aiBtn);
+
       const know = el("label", "know");
       const cb = el("input");
       cb.type = "checkbox"; cb.id = "know-" + id; cb.checked = known.has(id);
@@ -470,6 +634,7 @@ function build() {
       foot.appendChild(know);
       card.appendChild(foot);
       card.appendChild(src);
+      card.appendChild(ai.box);
 
       card._ans = ans; card._reveal = reveal;
       cards.appendChild(card);
